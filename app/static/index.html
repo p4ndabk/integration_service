@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Backoffice - Comandos</title>
+    <style>
+      :root {
+        --bg: #0f1216;
+        --panel: #161b22;
+        --panel-2: #1c232d;
+        --border: #2a323d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #2f81f7;
+        --accent-2: #238636;
+        --danger: #da3633;
+        --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+      header .muted { color: var(--muted); font-size: 13px; }
+      main { flex: 1; display: flex; min-height: 0; }
+      #sidebar {
+        width: 260px;
+        flex: 0 0 auto;
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+      }
+      .resizer {
+        flex: 0 0 auto;
+        width: 6px;
+        cursor: col-resize;
+        background: var(--border);
+      }
+      .resizer:hover, .resizer.dragging { background: var(--accent); }
+      #sidebar .top { padding: 10px; border-bottom: 1px solid var(--border); }
+      #list { overflow-y: auto; flex: 1; }
+      .item {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        cursor: pointer;
+      }
+      .item:hover { background: var(--panel-2); }
+      .item.active { background: var(--panel-2); border-left: 3px solid var(--accent); }
+      .item .name { font-size: 14px; }
+      .item .id { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+      #editor { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 16px; gap: 12px; overflow-y: auto; }
+      .row { display: flex; gap: 12px; }
+      .field { display: flex; flex-direction: column; gap: 4px; }
+      .field.grow { flex: 1; }
+      label { font-size: 12px; color: var(--muted); }
+      input, textarea, select {
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px 10px;
+        font-size: 13px;
+        font-family: inherit;
+      }
+      select { height: 36px; cursor: pointer; }
+      textarea { resize: vertical; font-family: var(--mono); line-height: 1.5; }
+      #script { min-height: 260px; }
+      #body { min-height: 90px; }
+      input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+      .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      button {
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        color: var(--text);
+        padding: 8px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--accent); }
+      button.primary { background: var(--accent-2); border-color: var(--accent-2); }
+      button.test { background: var(--accent); border-color: var(--accent); }
+      button.danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      .spacer { flex: 1; }
+      #result, #curl {
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: #0b0e12;
+        padding: 12px;
+        font-family: var(--mono);
+        font-size: 12.5px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        min-height: 60px;
+        max-height: 260px;
+        overflow: auto;
+      }
+      #curl { min-height: 0; color: var(--muted); }
+      #result { resize: vertical; }
+      #script { resize: both; max-width: 100%; }
+      .link-btn {
+        border: none;
+        background: none;
+        color: var(--accent);
+        padding: 0 0 0 6px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .link-btn:hover { text-decoration: underline; }
+      #result.ok { border-color: var(--accent-2); }
+      #result.err { border-color: var(--danger); }
+      .status-line { font-size: 12px; color: var(--muted); }
+      .badge { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); }
+      .hint { font-size: 12px; color: var(--muted); }
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 50;
+      }
+      .modal-overlay.hidden { display: none; }
+      .modal {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        width: min(760px, 92vw);
+        max-height: 82vh;
+        display: flex;
+        flex-direction: column;
+      }
+      .modal-head {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .modal-body { overflow: auto; }
+      .version {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+      }
+      .version .meta { flex: 1; min-width: 0; }
+      .version .v { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+      .version .date { font-size: 12px; color: var(--muted); margin-left: 8px; }
+      .version pre {
+        margin: 6px 0 0;
+        font-family: var(--mono);
+        font-size: 11.5px;
+        color: var(--muted);
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 72px;
+        overflow: hidden;
+      }
+      .version button { white-space: nowrap; }
+      .empty { padding: 16px; color: var(--muted); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Backoffice</h1>
+      <span class="muted">Comandos - editar codigo e testar</span>
+      <span class="spacer"></span>
+      <span id="toast" class="status-line"></span>
+    </header>
+    <main>
+      <aside id="sidebar">
+        <div class="top">
+          <button class="primary" id="new-btn" style="width: 100%">+ Novo comando</button>
+        </div>
+        <div id="list"></div>
+      </aside>
+      <div id="drag" class="resizer" title="Arraste para redimensionar a lista"></div>
+      <section id="editor">
+        <div class="row">
+          <div class="field grow">
+            <label for="name">Nome</label>
+            <input id="name" placeholder="ex: get via cep" />
+          </div>
+          <div class="field" style="width: 130px">
+            <label for="method">Method</label>
+            <select id="method">
+              <option value="">(nenhum)</option>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="PATCH">PATCH</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field grow">
+          <label for="script">Script (Python) - defina <code>def handler(body)</code> e retorne o resultado. Para validar: <code>require(body, "campo")</code> ou <code>raise ValidationError("...")</code> (-> 422)</label>
+          <textarea id="script" spellcheck="false" placeholder="def handler(body):&#10;    return {'echo': body}"></textarea>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="save-btn">Salvar</button>
+          <button id="history-btn" disabled>Histórico</button>
+          <button class="danger" id="delete-btn" disabled>Excluir</button>
+          <span class="spacer"></span>
+          <span id="current-id" class="hint"></span>
+        </div>
+
+        <div class="field grow">
+          <label for="body">Body do teste (JSON)</label>
+          <textarea id="body" spellcheck="false" placeholder='{"cep": "01001000"}'></textarea>
+        </div>
+
+        <div class="actions">
+          <button class="test" id="test-btn" disabled>Testar (enviar body para /run)</button>
+          <span id="test-status" class="status-line"></span>
+        </div>
+
+        <div class="field grow">
+          <label>curl equivalente <button id="copy-curl" class="link-btn" type="button">copiar</button></label>
+          <div id="curl">Clique em Testar para gerar o curl.</div>
+        </div>
+
+        <div class="field grow">
+          <label>Resultado</label>
+          <div id="result">Sem execucao ainda.</div>
+        </div>
+      </section>
+    </main>
+
+    <div id="modal" class="modal-overlay hidden">
+      <div class="modal">
+        <div class="modal-head">
+          <strong>Histórico de alterações</strong>
+          <button id="modal-close" class="link-btn" type="button">fechar</button>
+        </div>
+        <div id="versions" class="modal-body"></div>
+      </div>
+    </div>
+
+    <script>
+      const API = "/api/v1";
+      let current = null; // objeto do comando selecionado (null = novo)
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        list: $("list"),
+        name: $("name"),
+        method: $("method"),
+        script: $("script"),
+        body: $("body"),
+        result: $("result"),
+        save: $("save-btn"),
+        del: $("delete-btn"),
+        test: $("test-btn"),
+        newBtn: $("new-btn"),
+        toast: $("toast"),
+        testStatus: $("test-status"),
+        currentId: $("current-id"),
+        curl: $("curl"),
+        copyCurl: $("copy-curl"),
+        history: $("history-btn"),
+        modal: $("modal"),
+        modalClose: $("modal-close"),
+        versions: $("versions"),
+      };
+
+      function toast(msg, isErr) {
+        els.toast.textContent = msg;
+        els.toast.style.color = isErr ? "var(--danger)" : "var(--muted)";
+        if (msg) setTimeout(() => { if (els.toast.textContent === msg) els.toast.textContent = ""; }, 4000);
+      }
+
+      async function api(method, path, body) {
+        const opts = { method, headers: {} };
+        if (body !== undefined) {
+          opts.headers["content-type"] = "application/json";
+          opts.body = JSON.stringify(body);
+        }
+        const res = await fetch(API + path, opts);
+        let data = null;
+        const txt = await res.text();
+        if (txt) { try { data = JSON.parse(txt); } catch { data = txt; } }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      function detail(data, fallback) {
+        if (data && typeof data === "object" && "detail" in data) {
+          if (typeof data.detail === "string") return data.detail;
+          return JSON.stringify(data.detail);
+        }
+        return fallback;
+      }
+
+      async function loadList(selectId) {
+        const { ok, data } = await api("GET", "/commands");
+        if (!ok) { toast("Falha ao listar comandos", true); return; }
+        els.list.innerHTML = "";
+        for (const cmd of data) {
+          const div = document.createElement("div");
+          div.className = "item" + (current && current.id === cmd.id ? " active" : "");
+          div.innerHTML = `<div class="name"></div><div class="id"></div>`;
+          div.querySelector(".name").textContent = cmd.name;
+          div.querySelector(".id").textContent = cmd.id;
+          div.onclick = () => select(cmd.id);
+          els.list.appendChild(div);
+        }
+        if (selectId) select(selectId);
+      }
+
+      async function select(id) {
+        const { ok, data } = await api("GET", "/commands/" + id);
+        if (!ok) { toast("Comando nao encontrado", true); return; }
+        current = data;
+        els.name.value = data.name || "";
+        setMethod(data.method);
+        els.script.value = data.script || "";
+        els.body.value = data.body ? JSON.stringify(data.body, null, 2) : "";
+        els.del.disabled = false;
+        els.test.disabled = false;
+        els.history.disabled = false;
+        els.currentId.textContent = "id: " + data.id;
+        setResult("Sem execucao ainda.", null);
+        highlight();
+      }
+
+      function setMethod(value) {
+        const v = (value || "").toUpperCase();
+        const has = [...els.method.options].some((o) => o.value === v);
+        els.method.value = has ? v : "";
+      }
+
+      function newCommand() {
+        current = null;
+        els.name.value = "";
+        setMethod("GET");
+        els.script.value = "def handler(body):\n    return {'echo': body}";
+        els.body.value = "{}";
+        els.del.disabled = true;
+        els.test.disabled = true; // precisa salvar antes de testar
+        els.history.disabled = true;
+        els.currentId.textContent = "novo (salve para poder testar)";
+        setResult("Sem execucao ainda.", null);
+        highlight();
+      }
+
+      function highlight() {
+        for (const item of els.list.children) {
+          const id = item.querySelector(".id").textContent;
+          item.classList.toggle("active", current && current.id === id);
+        }
+      }
+
+      function parseBody() {
+        const raw = els.body.value.trim();
+        if (!raw) return {};
+        return JSON.parse(raw); // pode lancar; tratado no chamador
+      }
+
+      async function save() {
+        const payload = {
+          name: els.name.value.trim(),
+          script: els.script.value,
+          method: els.method.value.trim() || null,
+        };
+        // body do comando: usa o mesmo campo do teste como body padrao, se for JSON valido
+        try {
+          const b = els.body.value.trim();
+          payload.body = b ? JSON.parse(b) : null;
+        } catch {
+          payload.body = null;
+        }
+        if (!payload.name) { toast("Informe o nome", true); return; }
+
+        els.save.disabled = true;
+        try {
+          let res;
+          if (current) {
+            res = await api("PATCH", "/commands/" + current.id, payload);
+          } else {
+            res = await api("POST", "/commands", payload);
+          }
+          if (!res.ok) {
+            toast("Erro ao salvar: " + detail(res.data, res.status), true);
+            return;
+          }
+          toast("Salvo.");
+          await loadList(res.data.id);
+        } finally {
+          els.save.disabled = false;
+        }
+      }
+
+      async function del() {
+        if (!current) return;
+        if (!confirm("Excluir o comando \"" + current.name + "\"?")) return;
+        const res = await api("DELETE", "/commands/" + current.id);
+        if (!res.ok && res.status !== 204) {
+          toast("Erro ao excluir: " + detail(res.data, res.status), true);
+          return;
+        }
+        toast("Excluido.");
+        current = null;
+        newCommand();
+        await loadList();
+      }
+
+      function setResult(text, kind) {
+        els.result.textContent = text;
+        els.result.className = kind || "";
+      }
+
+      function buildCurl(id, body) {
+        const url = window.location.origin + API + "/run/commands/" + id;
+        // aspas simples no shell: escapa fechando/reabrindo a aspa
+        const payload = JSON.stringify(body).replaceAll("'", "'\\''");
+        return (
+          "curl -X POST '" + url + "' \\\n" +
+          "  -H 'content-type: application/json' \\\n" +
+          "  -d '" + payload + "'"
+        );
+      }
+
+      async function test() {
+        if (!current) { toast("Salve o comando antes de testar", true); return; }
+        let body;
+        try {
+          body = parseBody();
+        } catch (e) {
+          setResult("Body invalido (JSON): " + e.message, "err");
+          return;
+        }
+        els.curl.textContent = buildCurl(current.id, body);
+        els.test.disabled = true;
+        els.testStatus.textContent = "executando...";
+        const started = performance.now();
+        try {
+          const res = await api("POST", "/run/commands/" + current.id, body);
+          const ms = Math.round(performance.now() - started);
+          els.testStatus.innerHTML = `<span class="badge">HTTP ${res.status}</span> ${ms}ms`;
+          const head = "HTTP " + res.status + " (" + ms + "ms)\n\n";
+          if (res.ok) {
+            const out = res.data && "result" in res.data ? res.data.result : res.data;
+            setResult(head + JSON.stringify(out, null, 2), "ok");
+          } else {
+            setResult(head + detail(res.data, "Erro " + res.status), "err");
+          }
+        } catch (e) {
+          els.testStatus.textContent = "";
+          setResult("Falha na requisicao: " + e.message, "err");
+        } finally {
+          els.test.disabled = false;
+        }
+      }
+
+      // Tab insere 4 espacos no textarea de script
+      els.script.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const s = els.script;
+          const start = s.selectionStart, end = s.selectionEnd;
+          s.value = s.value.slice(0, start) + "    " + s.value.slice(end);
+          s.selectionStart = s.selectionEnd = start + 4;
+        }
+      });
+
+      // --- Histórico de alterações (modal) ---
+      function closeModal() {
+        els.modal.classList.add("hidden");
+      }
+
+      async function openHistory() {
+        if (!current) return;
+        els.versions.innerHTML = '<div class="empty">Carregando...</div>';
+        els.modal.classList.remove("hidden");
+        const { ok, data } = await api(
+          "GET",
+          "/commands/" + current.id + "/versions"
+        );
+        els.versions.innerHTML = "";
+        if (!ok) {
+          els.versions.innerHTML = '<div class="empty">Falha ao carregar historico.</div>';
+          return;
+        }
+        if (!data.length) {
+          els.versions.innerHTML = '<div class="empty">Sem versoes.</div>';
+          return;
+        }
+        data.forEach((v, i) => {
+          const isCurrent = i === 0; // lista vem da mais recente para a mais antiga
+          const row = document.createElement("div");
+          row.className = "version";
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          const head = document.createElement("div");
+          const vlabel = document.createElement("span");
+          vlabel.className = "v";
+          vlabel.textContent = "v" + v.version + (isCurrent ? " (atual)" : "");
+          const date = document.createElement("span");
+          date.className = "date";
+          date.textContent = new Date(v.created_at).toLocaleString();
+          head.appendChild(vlabel);
+          head.appendChild(date);
+          const pre = document.createElement("pre");
+          pre.textContent = v.script;
+          meta.appendChild(head);
+          meta.appendChild(pre);
+
+          const btn = document.createElement("button");
+          btn.textContent = "Voltar para esta versao";
+          btn.disabled = isCurrent;
+          btn.onclick = () => restore(v);
+
+          row.appendChild(meta);
+          row.appendChild(btn);
+          els.versions.appendChild(row);
+        });
+      }
+
+      async function restore(v) {
+        if (
+          !confirm(
+            "Voltar para a versao v" +
+              v.version +
+              "? Isso cria uma nova versao com esse conteudo."
+          )
+        )
+          return;
+        const res = await api(
+          "POST",
+          "/commands/" + current.id + "/versions/" + v.id + "/restore"
+        );
+        if (!res.ok) {
+          toast("Falha ao restaurar: " + detail(res.data, res.status), true);
+          return;
+        }
+        closeModal();
+        toast("Restaurado para v" + v.version + ".");
+        await loadList(res.data.id);
+      }
+
+      els.save.onclick = save;
+      els.del.onclick = del;
+      els.test.onclick = test;
+      els.newBtn.onclick = newCommand;
+      els.history.onclick = openHistory;
+      els.modalClose.onclick = closeModal;
+      els.modal.addEventListener("click", (e) => {
+        if (e.target === els.modal) closeModal();
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeModal();
+      });
+      els.copyCurl.onclick = async () => {
+        const txt = els.curl.textContent;
+        if (!txt || txt.startsWith("Clique")) return;
+        try {
+          await navigator.clipboard.writeText(txt);
+          toast("curl copiado.");
+        } catch {
+          toast("Nao foi possivel copiar", true);
+        }
+      };
+
+      // --- Layout flexível: divisor arrastável + persistência dos tamanhos ---
+      const LS = { sidebar: "bo.sidebarWidth", script: "bo.scriptHeight" };
+      const sidebar = $("sidebar");
+      const drag = $("drag");
+
+      (function restoreLayout() {
+        const w = localStorage.getItem(LS.sidebar);
+        if (w) sidebar.style.width = w + "px";
+        const h = localStorage.getItem(LS.script);
+        if (h) els.script.style.height = h + "px";
+      })();
+
+      let dragging = false;
+      drag.addEventListener("mousedown", (e) => {
+        dragging = true;
+        drag.classList.add("dragging");
+        document.body.style.userSelect = "none";
+        e.preventDefault();
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!dragging) return;
+        const w = Math.max(160, Math.min(560, e.clientX));
+        sidebar.style.width = w + "px";
+      });
+      window.addEventListener("mouseup", () => {
+        if (!dragging) return;
+        dragging = false;
+        drag.classList.remove("dragging");
+        document.body.style.userSelect = "";
+        localStorage.setItem(LS.sidebar, sidebar.clientWidth);
+      });
+
+      // guarda a altura do editor de script quando o usuario redimensiona
+      new ResizeObserver(() => {
+        if (els.script.style.height) {
+          localStorage.setItem(LS.script, els.script.clientHeight);
+        }
+      }).observe(els.script);
+
+      newCommand();
+      loadList();
+    </script>
+  </body>
+</html>

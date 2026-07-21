@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "sqlite+aiosqlite:///./integration_service.db"
+    command_timeout_seconds: float = 300
 
 
 @lru_cache
